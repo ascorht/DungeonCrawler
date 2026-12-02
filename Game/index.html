@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dice Dungeon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 늦은 밤 오락실, 짧고 힘 있는 게임 문구
+   IDEA: 석벽 던전을 옆으로 스크롤하는 한 장짜리 오락기 화면
+   PICTURE: 용사와 문 앞 몬스터가 마주 선 전투 무대, 아래에 주사위 판
+   COLOUR and TYPE: 보라빛 석벽, 횃불 주황, 금색 강조 / Do Hyeon + Noto Sans KR
+   LAYOUT: 전투 무대(HUD 포함) → 주사위·버튼 → 장비 4칸 → 규칙 */
+:root{color-scheme:dark;--bg:#120e19;--panel:#1d1727;--line:#352a45;--ink:#efe8f6;--dim:#a99bbb;--gold:#f2b84b;--red:#ff5a4e;--blue:#6cc3ff;}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:980px;margin:0 auto;padding:clamp(14px,3vw,32px) max(3vw,12px) 40px}
+h1{font:400 clamp(30px,5vw,44px)/1.05 "Do Hyeon",sans-serif;margin:0 0 14px;color:var(--gold);letter-spacing:.01em}
+h1 small{font-size:.45em;color:var(--dim);margin-left:10px}
+.game{border:3px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden;box-shadow:0 20px 60px #0008}
+#arena{outline:0;position:relative;aspect-ratio:16/9;max-height:78vh;width:100%;overflow:hidden;background:#0a0710;user-select:none;--h:400px}
+#layer{position:absolute;inset:0 auto 0 0;width:600%;display:flex;transition:transform 1.3s cubic-bezier(.45,.05,.3,1)}
+#layer img{flex:1 1 0;width:0;height:100%;object-fit:cover;image-rendering:pixelated}
+.slot{position:absolute;bottom:12%;display:flex;align-items:flex-end}
+#plWrap{left:14%}
+#moWrap{right:5%;gap:clamp(4px,1.5vw,16px);transition:transform 1.3s cubic-bezier(.45,.05,.3,1)}#moWrap.one{right:10%}
+.mon{position:relative;cursor:default}.mon.pick{cursor:pointer}
+.tag{position:absolute;left:50%;top:-30px;transform:translateX(-50%);font:400 16px/26px "Do Hyeon",sans-serif;width:26px;text-align:center;border-radius:7px;background:#120e19cc;border:2px solid var(--line);color:var(--dim);opacity:0;transition:.2s}
+#moWrap.one .tag{display:none}.mon.pick .tag{opacity:.85}.mon.tgt .tag{opacity:1;color:#2a1a05;background:var(--gold);border-color:var(--gold);animation:bob .5s infinite alternate}
+.mon.tgt .pix{filter:drop-shadow(0 0 3px #ff6b4a) drop-shadow(0 0 8px #f2b84b)}
+#rollB.atk{background:#ff6b4a;color:#2a0905;box-shadow:0 4px 0 #a8321b;animation:atkp .7s infinite alternate}@keyframes atkp{to{filter:brightness(1.15)}}
+@keyframes bob{to{transform:translate(-50%,-5px)}}
+.mrow+.mrow{margin-top:6px}
+.acts{display:flex;gap:10px}#pickB{display:flex;gap:10px}#pickB[hidden],#rollB[hidden]{display:none}
+.spr{transition:transform .26s cubic-bezier(.5,0,.4,1.3)}
+.pix{position:relative;transform-origin:50% 100%;filter:drop-shadow(0 4px 0 #0006)}
+.pix img{display:block;width:100%;height:auto;image-rendering:pixelated;pointer-events:none}.pix img+img{position:absolute;inset:0}.pix img[hidden]{display:none}
+#pl{width:calc(var(--h) * .36)}
+.hit .pix{animation:hit .32s}
+@keyframes hit{25%{transform:translateX(6px);filter:brightness(3)}60%{transform:translateX(-5px)}}
+.dead .pix{transition:transform .6s,opacity .6s;transform:rotate(80deg) translateY(10px);opacity:0}
+#pl.dead .pix{transform:rotate(-80deg)}
+.walk .pix{animation:walk .32s infinite alternate}
+@keyframes walk{to{transform:translateY(-5px)}}
+.hud{position:absolute;top:10px;left:10px;right:10px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:start;z-index:3;pointer-events:none}
+.card{background:#120e19d9;border:2px solid var(--line);border-radius:12px;padding:7px 10px;max-width:250px}
+.card.r{justify-self:end;width:100%;text-align:right;max-width:270px}.nm span{white-space:nowrap}
+.nm{font:400 17px/1.1 "Do Hyeon",sans-serif;display:flex;justify-content:space-between;gap:8px}
+.bar{height:12px;border-radius:6px;background:#3a2133;margin:5px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:linear-gradient(#ff7b6b,#d93a2f);transition:width .4s}
+.card.r .bar i{margin-left:auto}
+.stats{display:flex;gap:12px;font-size:13px;color:var(--dim);white-space:nowrap}
+.stats b{color:var(--ink);font-weight:700}.stats .d b{color:var(--blue)}.stats .a b{color:var(--gold)}
+.stg{font:400 18px/1 "Do Hyeon",sans-serif;background:#120e19d9;border:2px solid var(--line);border-radius:999px;padding:7px 14px;white-space:nowrap;color:var(--gold)}
+.fx{position:absolute;z-index:4;font:400 30px/1 "Do Hyeon",sans-serif;transform:translate(-50%,0);pointer-events:none;animation:up 1.1s forwards;text-shadow:0 3px 0 #000,0 0 10px #000;white-space:nowrap}
+.fx.dmg{color:#fff;-webkit-text-stroke:2px #b3261e;paint-order:stroke fill}.fx.hurt{color:var(--red);-webkit-text-stroke:0;font-size:34px}.fx.heal{color:#6fe08a}.fx.blk{color:var(--blue);font-size:22px}
+.fx.crit{color:#ffe27a;-webkit-text-stroke:2px #a0480b;paint-order:stroke fill;text-shadow:0 4px 0 #000,0 0 18px #ff9d2e}
+.fx.mega{color:#fff6c2;text-shadow:0 4px 0 #000,0 0 22px #ff5a1f,0 0 44px #ffbf3a;animation:upbig 1.5s forwards}
+.fx.mega::before{content:"TRIPLE!";display:block;font-size:.34em;letter-spacing:.06em;color:#ffbf3a;text-align:center}
+@keyframes upbig{0%{opacity:0;transform:translate(-50%,10px) scale(.3)}12%{opacity:1;transform:translate(-50%,-10px) scale(1.35)}24%{transform:translate(-50%,-14px) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70px)}}
+#arena.shake{animation:shk .35s}#arena.shake.big{animation:shk .55s}
+@keyframes shk{20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-4px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
+@keyframes up{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}15%{opacity:1;transform:translate(-50%,-8px) scale(1.15)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-56px)}}
+#toast{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) scale(.8);z-index:5;font:400 clamp(22px,4vw,32px)/1.1 "Do Hyeon",sans-serif;background:#120e19ee;border:2px solid var(--gold);color:var(--gold);padding:10px 20px;border-radius:14px;opacity:0;transition:.25s;text-align:center;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.ov{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:radial-gradient(#1d1430cc,#08050ef2);text-align:center;padding:20px}
+.ov[hidden]{display:none}
+.ov h2{font:400 clamp(36px,7vw,60px)/1.05 "Do Hyeon",sans-serif;margin:0 0 8px;color:var(--gold)}
+.ov p{margin:0 0 18px;color:var(--dim);max-width:30em}
+button{font:400 20px/1 "Do Hyeon",sans-serif;min-height:48px;padding:0 26px;border-radius:12px;border:0;cursor:pointer;background:var(--gold);color:#2a1a05;box-shadow:0 4px 0 #a9761e}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #a9761e}
+button:disabled{background:#4a3f58;color:#8f84a0;box-shadow:0 4px 0 #2c2438;cursor:default}
+#rollB small{font-size:13px;opacity:.7;margin-left:6px;border:1px solid currentColor;border-radius:5px;padding:1px 5px;vertical-align:2px}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.ctrl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 20px;align-items:center;padding:16px clamp(12px,3vw,24px);border-top:3px solid var(--line)}
+.dice{display:flex;gap:12px;align-items:center}
+.who{font:400 15px/1 "Do Hyeon",sans-serif;color:var(--dim);width:4.6em}
+.die{width:54px;height:54px;border-radius:12px;background:#f6f0e4;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:8px;gap:2px;box-shadow:inset 0 -5px 0 #d2c6b0}
+.die span{border-radius:50%}.die span.on{background:#241a30}.dice.two .die{padding:6px}
+.dice.m .die{background:#ffd9d3;box-shadow:inset 0 -5px 0 #e0a59c}.dice.m .die span.on{background:#7a1010}
+.die.roll{animation:rl .14s infinite}
+@keyframes rl{50%{transform:rotate(14deg) translateY(-4px)}}
+.die[hidden],.grp[hidden]{display:none}
+.grp{display:flex;gap:inherit;align-items:center;position:relative;border-radius:14px;padding:4px;border:2px solid transparent;transition:.2s}
+.gk,.gs{display:none}.dice.two .gk{display:block;font:400 15px/1 "Do Hyeon",sans-serif;color:var(--dim)}
+.dice.two .gs{display:block;position:absolute;left:0;right:0;bottom:-20px;text-align:center;white-space:nowrap;font:400 14px/1 "Do Hyeon",sans-serif;color:var(--gold)}
+.dice.two{gap:6px;flex-wrap:wrap;row-gap:22px;margin-bottom:16px}.dice.two .die{width:42px;height:42px;padding:6px}
+.grp.pick{border-color:#f2b84b88;animation:gp .6s infinite alternate}.grp.sel{border-color:var(--gold);background:#f2b84b1f}.grp.off{opacity:.35}
+@keyframes gp{to{border-color:var(--gold);box-shadow:0 0 12px #f2b84b66}}
+.sum{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+#sum{font:400 22px/1.2 "Do Hyeon",sans-serif;color:var(--gold)}
+#log{color:var(--dim);font-size:15px}
+.eq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0 clamp(12px,3vw,24px) 18px}
+.eq div{border:2px dashed var(--line);border-radius:12px;padding:8px;display:flex;gap:8px;align-items:center;color:var(--dim);transition:.3s}
+.eq img{width:36px;height:36px;flex:none;opacity:.25;image-rendering:pixelated;filter:grayscale(1)}
+.eq div.on{border:2px solid var(--gold);color:var(--ink);background:#2a2136}
+.eq div.on img{opacity:1;filter:none}.eq div.new{animation:pop .6s 2}
+@keyframes pop{50%{transform:scale(1.07);box-shadow:0 0 20px #f2b84b88}}
+.drop{position:absolute;z-index:4;transform:translate(-50%,0);display:grid;justify-items:center;text-align:center;pointer-events:none;animation:drop 1.9s forwards;white-space:nowrap}
+.drop img{width:clamp(40px,8vw,64px);image-rendering:pixelated;filter:drop-shadow(0 0 10px var(--gc,#fff8))}
+.drop b{font:400 20px/1.1 "Do Hyeon",sans-serif;color:var(--gc,#fff);text-shadow:0 2px 0 #000,0 0 8px #000}
+.drop small{font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 0 #000,0 0 6px #000}
+.drop.t1{--gc:#e0b07a}.drop.t2{--gc:#bfe3ff}.drop.t3{--gc:#ffd76a}.drop.tw{--gc:#ff9be8}.drop.meh{filter:grayscale(.7) brightness(.8)}
+@keyframes drop{0%{opacity:0;transform:translate(-50%,10px) scale(.4)}15%{opacity:1;transform:translate(-50%,-40px) scale(1.15)}25%{transform:translate(-50%,-30px) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60px)}}
+.dt{border-collapse:collapse;margin-top:10px;font-size:14px;min-width:420px}.dt th,.dt td{padding:5px 12px;border-bottom:1px solid var(--line);text-align:left}.dt td:last-child,.dt th:last-child{text-align:right}
+.stars{position:absolute;left:50%;top:calc(var(--head,0) * 100%);width:70px;height:20px;margin:-14px 0 0 -35px;display:none;pointer-events:none;z-index:2}
+.stun .stars{display:block}.stars i{position:absolute;left:50%;top:50%;font-style:normal;font-size:20px;line-height:1;color:#ffe066;text-shadow:0 0 6px #ffb000,0 1px 0 #000;margin:-10px 0 0 -10px;animation:orbit 1.2s linear infinite}
+.stars i:nth-child(2){animation-delay:-.4s}.stars i:nth-child(3){animation-delay:-.8s}
+@keyframes orbit{0%{transform:translate(-30px,0) scale(.9);opacity:1}25%{transform:translate(0,8px) scale(1.15);opacity:1}50%{transform:translate(30px,0) scale(.9)}75%{transform:translate(0,-8px) scale(.6);opacity:.45}100%{transform:translate(-30px,0) scale(.9);opacity:1}}
+.stun .pix{filter:saturate(.4) brightness(.8) drop-shadow(0 0 8px #8fb8ff);animation:wob 1.4s ease-in-out infinite}
+@keyframes wob{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+.fx.stunfx{color:#ffe066;font-size:26px;-webkit-text-stroke:0;text-shadow:0 2px 0 #000,0 0 12px #7aa8ff}
+.drop.hold{animation:dropin .5s forwards}.drop.hold.out{animation:dropout .4s forwards}
+@keyframes dropin{0%{opacity:0;transform:translate(-50%,10px) scale(.4)}60%{opacity:1;transform:translate(-50%,-48px) scale(1.15)}100%{opacity:1;transform:translate(-50%,-40px) scale(1)}}
+@keyframes dropout{from{opacity:1;transform:translate(-50%,-40px)}to{opacity:0;transform:translate(-50%,-70px)}}
+.eq b{display:block;font:400 16px/1.1 "Do Hyeon",sans-serif}.eq small{font-size:13px}
+details{margin-top:18px;color:var(--dim);font-size:15px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;color:var(--ink);font-weight:700;min-height:32px}
+details ul{padding-left:1.2em;margin:8px 0}
+@media(max-width:600px){.ctrl{grid-template-columns:1fr}.acts,#pickB{width:100%}.acts button{flex:1}.eq{grid-template-columns:repeat(2,minmax(0,1fr))}.die{width:44px;height:44px;padding:6px}.card{padding:5px 7px}.stats{gap:8px;font-size:12px}.nm{font-size:15px}.stg{font-size:15px;padding:5px 9px}#plWrap{left:8%}#moWrap{right:6%}}
+@media(prefers-reduced-motion:reduce){.walk .pix,.die.roll,#arena.shake{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Dice Dungeon <small>주사위 던전 크롤러</small></h1>
+<div class="game">
+ <div id="arena" tabindex="-1">
+  <div id="layer"></div>
+  <div class="hud">
+   <div class="card"><div class="nm"><span>용사</span><span id="hpT">3,000 / 3,000</span></div><div class="bar"><i id="hpB"></i></div>
+    <div class="stats"><span class="d">방어력 <b id="defT">0</b></span><span class="a">무기 <b id="atkT">강철 롱소드 ×1</b></span></div></div>
+   <div class="stg" id="stg">스테이지 1 / 6</div>
+   <div class="card r" id="mCard"></div>
+  </div>
+  <div class="slot" id="plWrap"><div class="spr" id="pl">
+   <div class="pix"><img id="plBody" src="assets/player/warrior_weapon_longsword.png" alt="용사"><img id="gLegs" alt="" hidden><img id="gBody" alt="" hidden><img id="gHelm" alt="" hidden></div>
+   </div></div>
+  <div class="slot" id="moWrap"></div>
+  <div id="toast"></div>
+  <div class="ov" id="ovStart"><div><h2>Dice Dungeon</h2><p>주사위 3개를 굴려 문을 막은 몬스터 다섯 무리와 보스 드래곤을 쓰러뜨리고 던전을 탈출하세요.</p><button id="startB">모험 시작</button></div></div>
+  <div class="ov" id="ovEnd" hidden><div><h2 id="endH"></h2><p id="endP"></p><button id="againB">다시 도전</button></div></div>
+ </div>
+ <div class="ctrl">
+  <div class="dice" id="dice"><span class="who" id="who">용사</span><div class="grp"><span class="gk">A</span><div class="die"></div><div class="die"></div><div class="die"></div><span class="gs"></span></div><div class="grp" hidden><span class="gk">D</span><div class="die"></div><div class="die"></div><div class="die"></div><span class="gs"></span></div></div>
+  <div class="acts"><button id="rollB" disabled>주사위 굴리기 <small>Space</small></button><div id="pickB" hidden><button id="pA">A 왼쪽</button><button id="pD">D 오른쪽</button></div></div>
+  <div class="sum"><span id="sum">—</span><span id="log">모험 시작을 누르세요</span></div>
+ </div>
+ <div class="eq" id="eq"></div>
+</div>
+<details><summary>게임 규칙</summary><ul>
+ <li>주사위 6면은 1·1·2·2·3·4이고, 눈 1개당 100으로 계산합니다(예: 2·2·3 → 200 + 200 + 300). 모든 주사위(용사·몬스터)에 적용됩니다.</li>
+ <li>용사 체력 3,000, 선공. 용사 데미지 = (주사위 3개 합 × 100) × 주사위 배율 × 무기 배율, 몬스터 데미지 = (주사위 합 × 100) × 배율 × 0.4. 두 개가 같으면 1.5배(반올림), 세 개가 모두 같으면 3배.</li>
+ <li>일반 몹은 주사위 2개, 보스 드래곤은 주사위 3개로 공격합니다. 몬스터 체력: 슬라임 960 → 고블린 1,920 → 해골 병사 2,880 → 오크 3,840 → 서큐버스 4,800 → 보스 드래곤 11,200.</li>
+ <li>방어력 1당 받는 데미지가 1% 줄어듭니다(반올림). 방어력은 깎이지 않고 유지됩니다. 철 방어구 풀세트면 방어력 99 = 데미지 99% 경감.</li>
+ <li>강철 롱소드(배율 ×1)를 들고 시작합니다. 몬스터를 1마리 처치할 때마다 아래 드롭률로 장비 1개가 반드시 떨어집니다(보스 제외). 방어구는 더 좋으면 자동 장착, 무기는 A(장착) / D(유지)로 고릅니다.</li>
+ <li>무기 효과: 쌍단검은 주사위 3개 묶음을 2개 굴려 A/D로 고름, 활은 남은 몬스터가 1마리면 배율 ×1.5, 철퇴는 더블 ×2.5·트리플 ×4, 룬 블레이드는 50% 확률로 기절시켜 상대의 다음 턴을 넘깁니다.</li>
+ <li>스테이지 1~5에는 같은 몬스터가 2마리 나오고, 살아 있는 몬스터는 모두 차례대로 공격합니다. 둘 다 쓰러뜨려야 다음 스테이지로 갑니다.</li>
+ <li>스페이스바로 주사위를 굴리고, 결과를 확인한 뒤 스페이스바를 한 번 더 눌러야 공격합니다. 몬스터가 2마리면 그 사이에 A(왼쪽)/D(오른쪽) 키, 버튼, 몬스터 클릭으로 대상을 바꿀 수 있습니다.</li>
+ <li>스테이지를 클리어할 때마다 체력을 300 회복합니다(최대 3,000).</li>
+ <li>스페이스바로 주사위를 굴릴 수 있습니다. 키가 안 먹으면 게임 화면을 한 번 클릭하세요.</li>
+</ul>
+<div class="scroll"><table class="dt"><thead><tr><th>등급</th><th>아이템</th><th>효과</th><th>드롭률</th></tr></thead><tbody id="dropT"></tbody></table></div></details>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s),wait=ms=>new Promise(r=>setTimeout(r,ms)),FACES=[1,1,2,2,3,4],d6=()=>FACES[Math.floor(Math.random()*6)];
+const A='assets/';
+const STG=[{n:'슬라임',head:0.44,hp:960,d:2,img:'slime.png',w:1,bg:'bg_stage1_gate.png',br:1},
+ {n:'고블린',head:0.39,hp:1920,d:2,img:'goblin.png',w:1,bg:'bg_stage1_gate.png',br:.8},
+ {n:'해골 병사',head:0.04,hp:2880,d:2,img:'skeleton_soldier.png',w:1,bg:'bg_stage2_corridor.png',br:1},
+ {n:'오크',head:0.1,hp:3840,d:2,img:'orc.png',w:1.05,bg:'bg_stage3_catacomb.png',br:1},
+ {n:'서큐버스',head:0.04,hp:4800,d:2,img:'succubus.png',w:1,bg:'bg_stage4_abyss.png',br:1},
+ {n:'보스 드래곤',head:0.06,hp:11200,d:3,img:'red_dragon_boss.png',w:1.65,bg:'bg_stage5_lair.png',br:1}];
+const BOSS=STG.length-1,MAXHP=3000,DIE=100,M_POW=.4,HEAL=300,N=v=>v.toLocaleString('ko-KR');
+// 장비 드롭 테이블: DungeonCrawler_장비드롭률.xlsx 기준 (p = 몬스터 1마리 처치 시 드롭 확률, 합계 100%)
+const ITEMS=[
+ {id:'helmet_1',n:'가죽 두건',slot:'helm',g:'가죽',tier:1,def:10,p:.35/3},
+ {id:'armor_top_1',n:'가죽 조끼',slot:'body',g:'가죽',tier:1,def:10,p:.35/3},
+ {id:'armor_bottom_1',n:'가죽 바지',slot:'legs',g:'가죽',tier:1,def:10,p:.35/3},
+ {id:'helmet_2',n:'강철 투구',slot:'helm',g:'사슬',tier:2,def:15,p:.20/3},
+ {id:'armor_top_2',n:'사슬 갑옷',slot:'body',g:'사슬',tier:2,def:15,p:.20/3},
+ {id:'armor_bottom_2',n:'강철 정강이 갑옷',slot:'legs',g:'사슬',tier:2,def:15,p:.20/3},
+ {id:'helmet_3',n:'기사 투구',slot:'helm',g:'철',tier:3,def:33,p:.05/3},
+ {id:'armor_top_3',n:'판금 흉갑',slot:'body',g:'철',tier:3,def:33,p:.05/3},
+ {id:'armor_bottom_3',n:'판금 다리 갑옷',slot:'legs',g:'철',tier:3,def:33,p:.05/3},
+ {id:'weapon_longsword',n:'강철 롱소드',slot:'wpn',g:'무기 1',mul:1,pose:'longsword',p:0,d:'기본 무기'},
+ {id:'weapon_runeblade',n:'룬 블레이드',slot:'wpn',g:'무기 2',mul:2.8,pose:'runeblade',p:.01,d:'50% 확률로 기절(상대 턴 넘김)'},
+ {id:'weapon_mace',n:'철퇴',slot:'wpn',g:'무기 3',mul:1.5,pose:'mace',p:.13,d:'더블 ×2.5 · 트리플 ×4'},
+ {id:'weapon_bow',n:'활',slot:'wpn',g:'무기 4',mul:1.7,pose:'bow',p:.13,d:'몬스터가 1마리면 ×1.5'},
+ {id:'weapon_dual_daggers',n:'쌍단검',slot:'wpn',g:'무기 5',mul:1.6,pose:'dual_daggers',p:.13,d:'주사위 두 묶음 중 선택'}];
+const IT=Object.fromEntries(ITEMS.map(i=>[i.id,i]));
+const SLOTS=[{k:'helm',n:'투구',layer:'gHelm',file:'helmet'},{k:'body',n:'상의',layer:'gBody',file:'top'},{k:'legs',n:'하의',layer:'gLegs',file:'bottom'},{k:'wpn',n:'무기'}];
+const val=i=>i?(i.def||0):0,stat=i=>i.def?'방어력 +'+i.def:`배율 ×${i.mul} · ${i.d}`;
+function rollDrop(){let r=Math.random(),acc=0;for(const i of ITEMS){if(!i.p)continue;acc+=i.p;if(r<acc)return i}return ITEMS.filter(i=>i.p).pop()}
+const MUL={1:1,2:1.5,3:3},sameN=r=>Math.max(...r.map(v=>r.filter(x=>x===v).length));
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const arena=$('#arena'),layer=$('#layer'),pl=$('#pl'),moWrap=$('#moWrap'),rollB=$('#rollB'),pickB=$('#pickB'),dice=[...document.querySelectorAll('.die')],grps=[...document.querySelectorAll('.grp')];
+let S,pickRes=null;
+layer.innerHTML=STG.map(m=>`<img src="${A}backgrounds/${m.bg}" alt="" style="filter:brightness(${m.br})">`).join('');
+new ResizeObserver(()=>arena.style.setProperty('--h',arena.clientHeight+'px')).observe(arena);
+$('#eq').innerHTML=SLOTS.map(s=>`<div id="s-${s.k}"><img alt=""><span><b></b><small></small></span></div>`).join('');
+$('#dropT').innerHTML=ITEMS.map(i=>`<tr><td>${i.g}</td><td>${i.n}</td><td>${stat(i)}</td><td>${i.p?(i.p*100).toFixed(1)+'%':'시작 장비'}</td></tr>`).join('');
+const face=(el,n)=>{el.innerHTML=[...Array(9)].map((_,i)=>`<span class="${PIPS[n].includes(i)?'on':''}"></span>`).join('')};
+dice.forEach(d=>face(d,4));
+const log=t=>$('#log').textContent=t;
+const KEY=['A','D'],alive=()=>S.mobs.filter(m=>m.hp>0);
+function mName(m){return S.mobs.length>1?`${STG[S.stage].n} ${KEY[m.i]}`:STG[S.stage].n}
+function loadMon(){
+ const st=STG[S.stage],n=S.stage<BOSS?2:1;
+ moWrap.innerHTML=[...Array(n)].map((_,i)=>`<div class="spr mon" data-i="${i}" style="width:calc(var(--h) * .36 * ${st.w});--head:${st.head}"><span class="tag">${KEY[i]}</span><div class="pix"><img src="${A}monsters/${st.img}" alt="${st.n}"></div><div class="stars"><i>★</i><i>★</i><i>★</i></div></div>`).join('');
+ moWrap.classList.toggle('one',n===1);
+ S.mobs=[...moWrap.children].map((el,i)=>({i,el,hp:st.hp,max:st.hp}));
+ S.mobs.forEach(m=>m.el.onclick=()=>{if(selFn)selFn(m.i);else if(askMode==='target')choose(m.i)});
+ $('#mCard').innerHTML=S.mobs.map(m=>`<div class="mrow"><div class="nm"><span>${mName(m)}</span><span id="mT${m.i}"></span></div><div class="bar"><i id="mB${m.i}"></i></div></div>`).join('');
+}
+function hud(){
+ $('#hpT').textContent=`${N(S.hp)} / ${N(MAXHP)}`;$('#hpB').style.width=S.hp/MAXHP*100+'%';
+ S.def=['helm','body','legs'].reduce((a,k)=>a+val(IT[S.gear[k]]),0);
+ $('#defT').textContent=`${S.def} (-${S.def}%)`;$('#atkT').textContent=IT[S.gear.wpn].n+' ×'+IT[S.gear.wpn].mul;
+ $('#stg').textContent=`스테이지 ${S.stage+1} / ${STG.length}`;
+ S.mobs.forEach(m=>{$('#mT'+m.i).textContent=`${N(m.hp)} / ${N(m.max)}`;$('#mB'+m.i).style.width=m.hp/m.max*100+'%'});
+ SLOTS.forEach(sl=>{const it=IT[S.gear[sl.k]],el=$('#s-'+sl.k);el.classList.toggle('on',!!it);
+  el.querySelector('img').src=A+'items/'+(it?it.id:{helm:'helmet_1',body:'armor_top_1',legs:'armor_bottom_1',wpn:'weapon_longsword'}[sl.k])+'.png';
+  el.querySelector('b').textContent=it?it.n:sl.n+' 없음';el.querySelector('small').textContent=it?(it.def?`${it.g} · ${stat(it)}`:`배율 ×${it.mul} · ${it.d}`):'드롭으로 획득';el.title=it&&it.d?it.d:'';
+  if(sl.layer){const L=$('#'+sl.layer);L.hidden=!it;if(it)setSrc(L,A+`player/layer_${sl.file}_${it.tier}.png`)}});
+ setSrc($('#plBody'),A+'player/warrior_weapon_'+IT[S.gear.wpn].pose+'.png');
+}
+function setSrc(el,u){if(el.getAttribute('src')!==u)el.setAttribute('src',u)}
+function setLayer(anim){layer.style.transition=anim?'':'none';layer.style.transform=`translateX(${-S.stage*100/STG.length}%)`}
+function reset(){
+ if(pickRes){pickRes(-1);pickRes=null}if(atkRes)atkRes(false);
+ S={hp:MAXHP,def:0,atk:0,stage:0,gear:{helm:null,body:null,legs:null,wpn:'weapon_longsword'},mobs:[],busy:false,over:false};
+ pl.className='spr';loadMon();setLayer(false);hud();pickB.hidden=true;rollB.hidden=false;grps[1].hidden=true;$('#dice').classList.remove('two');
+ $('#sum').textContent='—';log('당신의 차례: 주사위를 굴리세요');rollB.disabled=false;$('#ovEnd').hidden=true;
+}
+function shake(k){arena.classList.remove('shake','big');void arena.offsetWidth;arena.classList.add('shake');if(k)arena.classList.add(k)}
+function fx(el,txt,cls,i=0,big=0){
+ const a=arena.getBoundingClientRect(),r=el.getBoundingClientRect(),f=document.createElement('div');
+ f.className='fx '+cls;f.textContent=txt;if(big)f.style.fontSize=Math.min(96,34+big/40)+'px';f.style.left=r.left-a.left+r.width/2+'px';f.style.top=r.top-a.top-34-i*30+'px';
+ arena.appendChild(f);setTimeout(()=>f.remove(),1150);
+}
+async function toast(t,ms=1000){const el=$('#toast');el.textContent=t;el.classList.add('on');await wait(ms);el.classList.remove('on')}
+function hit(el){el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit')}
+async function lunge(a,b){
+ const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
+ const dx=ra.left<rb.left?rb.left-ra.right+ra.width*.15:rb.right-ra.left-ra.width*.15;
+ a.style.zIndex=2;a.style.transform=`translateX(${dx}px)`;await wait(270);
+}
+async function back(a){a.style.transform='';await wait(280);a.style.zIndex=''}
+async function roll(n,who,groups=1){
+ const box=$('#dice');box.classList.toggle('m',who!=='p');box.classList.toggle('two',groups>1);$('#who').textContent=who==='p'?'용사':who;
+ grps.forEach((g,k)=>{g.hidden=k>=groups;g.classList.remove('sel','pick','off')});
+ const act=[];grps.forEach((g,k)=>{if(k<groups)[...g.querySelectorAll('.die')].forEach((d,i)=>{d.hidden=i>=n;if(i<n)act.push(d)})});
+ act.forEach(d=>d.classList.add('roll'));
+ const res=[...Array(groups)].map(()=>[...Array(n)].map(d6));
+ for(let t=0;t<9;t++){act.forEach(d=>face(d,d6()));await wait(65)}
+ act.forEach((d,i)=>{d.classList.remove('roll');face(d,res[Math.floor(i/n)][i%n])});
+ return res;
+}
+let askOk=[true,true],askMode='';
+function ask(mode,la,ld,okA=true,okD=true){
+ askMode=mode;askOk=[okA,okD];
+ $('#pA').textContent='A '+la;$('#pD').textContent='D '+ld;$('#pA').disabled=!okA;$('#pD').disabled=!okD;
+ pickB.hidden=false;rollB.hidden=true;
+ return new Promise(r=>pickRes=r).then(i=>{pickB.hidden=true;rollB.hidden=false;askMode='';return i});
+}
+function choose(i){if(pickRes&&askOk[i]){const f=pickRes;pickRes=null;f(i)}}
+let atkRes=null,selFn=null,selIdx=0;
+const ROLL_TXT='주사위 굴리기 <small>Space</small>';
+async function confirmAttack(){
+ const a=alive();if(!a.some(m=>m.i===selIdx))selIdx=a[0].i;
+ const multi=a.length>1,mark=()=>S.mobs.forEach(m=>{m.el.classList.toggle('pick',multi&&m.hp>0);m.el.classList.toggle('tgt',m.i===selIdx)});
+ mark();rollB.innerHTML='공격! <small>Space</small>';rollB.classList.add('atk');rollB.hidden=false;rollB.disabled=false;
+ pickB.hidden=!multi;$('#pA').textContent='A 왼쪽';$('#pD').textContent='D 오른쪽';$('#pA').disabled=!(S.mobs[0].hp>0);$('#pD').disabled=!(S.mobs[1]&&S.mobs[1].hp>0);
+ log(multi?'A/D로 공격할 몬스터를 고르고 Space로 공격하세요':'Space를 눌러 공격하세요');
+ selFn=i=>{if(S.mobs[i]&&S.mobs[i].hp>0){selIdx=i;mark()}};
+ const ok=await new Promise(r=>atkRes=r);
+ atkRes=null;selFn=null;pickB.hidden=true;rollB.innerHTML=ROLL_TXT;rollB.classList.remove('atk');rollB.disabled=!!ok;
+ S.mobs.forEach(m=>m.el.classList.remove('pick','tgt'));
+ return ok?S.mobs[selIdx]:null;
+}
+async function pickTarget(){
+ const a=alive();if(a.length===1)return a[0];
+ S.mobs.forEach(m=>m.el.classList.toggle('pick',m.hp>0));log('공격할 몬스터를 고르세요: A 왼쪽 / D 오른쪽');
+ const i=await ask('target','왼쪽','오른쪽',S.mobs[0].hp>0,!!S.mobs[1]&&S.mobs[1].hp>0);
+ S.mobs.forEach(m=>m.el.classList.remove('pick'));return i<0?null:S.mobs[i];
+}
+const tot=r=>r.reduce((a,b)=>a+b,0),SAME=['','','더블','트리플'],diceTxt=r=>`${r.map(v=>v*DIE).join(' + ')} = ${N(tot(r)*DIE)}`;
+function pCalc(r,w){const same=sameN(r),dm=diceMul(w,same),bowOne=w.id==='weapon_bow'&&alive().length===1,wm=bowOne?1.5:w.mul,base=tot(r)*DIE,dmg=Math.round(base*dm*wm);
+ return{same,dm,wm,bowOne,base,dmg,txt:`${diceTxt(r)}${dm>1?` × ${dm}(${SAME[same]})`:''} × ${wm} (${bowOne?'활 1마리':'무기'}) → ${N(dmg)}`}}
+function diceMul(w,same){return w.id==='weapon_mace'?{1:1,2:2.5,3:4}[same]:MUL[same]}
+async function playerTurn(){
+ if(!S||S.busy||S.over||!$('#ovStart').hidden)return;
+ const me=S;S.busy=true;rollB.disabled=true;log('주사위를 굴리는 중…');
+ const w=IT[S.gear.wpn];let r;
+ if(w.id==='weapon_dual_daggers'){
+  const g=await roll(3,'p',2);
+  const c=g.map(x=>pCalc(x,w));
+  grps.forEach((el,k)=>{el.classList.add('pick');el.querySelector('.gs').textContent=`${N(c[k].base)}${c[k].dm>1?' ×'+c[k].dm:''} ×${c[k].wm} = ${N(c[k].dmg)}`});
+  $('#sum').textContent=`쌍단검 · A: ${c[0].txt} / D: ${c[1].txt}`;log('쌍단검! 쓸 주사위 묶음을 고르세요: A 왼쪽 / D 오른쪽');
+  const k=await ask('dice',`왼쪽 ${N(c[0].dmg)}`,`오른쪽 ${N(c[1].dmg)}`);if(k<0||me!==S)return;
+  grps.forEach((el,j)=>{el.classList.remove('pick');el.classList.add(j===k?'sel':'off')});r=g[k];
+ }else r=(await roll(3,'p'))[0];
+ const {same,dm,dmg,txt}=pCalc(r,w);
+ $('#sum').textContent=txt+' 데미지';
+ const tag=w.id==='weapon_mace'?'철퇴 ':'';
+ if(same===3)toast(`${tag}트리플! 데미지 ${dm}배`,900);else if(same===2)toast(`${tag}더블! 데미지 ${dm}배`,700);
+ const t=await confirmAttack();if(!t||me!==S)return;
+ await wait(150);await lunge(pl,t.el);
+ hit(t.el);fx(t.el,N(dmg),same===3?'crit mega':dm>1?'crit':'dmg',0,dmg);if(same===3||dmg>=1500)shake(same===3?'big':'');t.hp=Math.max(0,t.hp-dmg);hud();
+ if(w.id==='weapon_runeblade'&&t.hp>0&&Math.random()<.5){t.stun=true;t.el.classList.add('stun');fx(t.el,'기절!','stunfx',1);log(`룬 블레이드! ${mName(t)} 기절`)}
+ await back(pl);
+ if(t.hp<=0){t.el.classList.remove('stun');t.el.classList.add('dead');log(`${mName(t)} 처치!`);await wait(500);if(S.stage<BOSS)await dropItem(t.el);if(me!==S)return}
+ if(!alive().length)await cleared();
+ else{await wait(400);await monTurn()}
+ if(!S.over&&me===S){S.busy=false;rollB.disabled=false;log('당신의 차례: 주사위를 굴리세요');rollB.focus({preventScroll:true})}
+}
+async function monTurn(){
+ const st=STG[S.stage];
+ for(const m of alive()){
+  const nm=mName(m);
+  if(m.stun){log(`${nm}은(는) 기절해서 턴을 넘깁니다`);fx(m.el,'기절… 턴 넘김','stunfx');await wait(900);m.stun=false;m.el.classList.remove('stun');await wait(200);continue}
+  log(`${nm}의 차례`);
+  const r=(await roll(st.d,nm))[0],sum=tot(r)*DIE,same=sameN(r),mul=MUL[same],dmg=Math.round(sum*mul*M_POW);
+  $('#sum').textContent=`${diceTxt(r)}${mul>1?` × ${mul}(${SAME[same]})`:''} × ${M_POW} (몬스터) → ${N(dmg)} 데미지`;
+  if(same===3)toast(`${nm} 트리플! 데미지 3배`,900);else if(same===2)toast(`${nm} 더블! 데미지 1.5배`,700);
+  await wait(320);await lunge(m.el,pl);
+  const loss=Math.round(dmg*(100-S.def)/100),blk=dmg-loss;S.hp=Math.max(0,S.hp-loss);
+  if(S.def)$('#sum').textContent+=` → 방어 ${S.def}% 경감 → ${N(loss)}`;
+  hit(pl);if(blk)fx(pl,'경감 -'+N(blk),'blk',loss?1:0);if(loss)fx(pl,'-'+N(loss),'dmg hurt');if(same===3)shake('');
+  log(blk?`방어력으로 ${N(blk)} 줄이고 체력 ${N(loss)} 잃음`:`체력 ${N(loss)} 잃음`);
+  hud();await back(m.el);
+  if(S.hp<=0){S.over=true;S.killer=nm;await wait(350);pl.classList.add('dead');await wait(800);end(false);return}
+  await wait(300);
+ }
+}
+async function dropItem(el){
+ const me=S,it=rollDrop(),cur=IT[S.gear[it.slot]],isW=it.slot==='wpn',same=cur&&cur.id===it.id,better=!isW&&val(it)>val(cur);
+ const a=arena.getBoundingClientRect(),r=el.getBoundingClientRect(),d=document.createElement('div');
+ d.className='drop t'+(it.tier||'w')+(better||(isW&&!same)?'':' meh')+(isW&&!same?' hold':'');d.innerHTML=`<img src="${A}items/${it.id}.png" alt=""><b></b><small></small>`;
+ d.querySelector('b').textContent=it.n;d.querySelector('small').textContent=isW?(same?'이미 장착 중':stat(it)):better?stat(it)+' 장착!':(same?'이미 장착 중':'지금 장비가 더 좋음');
+ d.style.left=r.left-a.left+r.width/2+'px';d.style.top=r.top-a.top+r.height*.35+'px';arena.appendChild(d);
+ if(isW&&!same){
+  log(`${it.n} 드롭! ${stat(it)} — 지금: ${cur.n}. A 장착 / D 그대로`);
+  const k=await ask('weapon',`${it.n} 장착`,`${cur.n} 유지`);if(me!==S){d.remove();return}
+  if(k===0){S.gear.wpn=it.id;hud();const sl=$('#s-wpn');sl.classList.add('new');setTimeout(()=>sl.classList.remove('new'),1300);log(`${it.n} 장착!`)}else log(`${cur.n}을(를) 계속 씁니다`);
+  d.classList.add('out');setTimeout(()=>d.remove(),500);await wait(300);return;
+ }
+ if(better){S.gear[it.slot]=it.id;await wait(450);hud();const sl=$('#s-'+it.slot);sl.classList.add('new');setTimeout(()=>sl.classList.remove('new'),1300)}
+ log(`${it.n} 드롭! ${better?stat(it)+' 장착':'더 좋은 장비가 있어 넘김'}`);
+ await wait(better?1100:800);setTimeout(()=>d.remove(),900);
+}
+async function cleared(){
+ if(S.stage===BOSS){S.over=true;end(true);return}
+  const heal=Math.min(HEAL,MAXHP-S.hp);S.hp+=heal;hud();if(heal)fx(pl,'+'+N(heal),'heal');
+ await toast(`스테이지 클리어!${heal?' 체력 +'+N(heal):''}`,1100);
+ S.stage++;const w=arena.clientWidth;
+ moWrap.style.transition='none';moWrap.style.transform=`translateX(${w}px)`;loadMon();hud();void moWrap.offsetWidth;
+ moWrap.style.transition='';moWrap.style.transform='';pl.classList.add('walk');setLayer(true);
+ log(S.stage===BOSS?'던전 가장 깊은 곳… 드래곤이 나타났다!':'다음 문으로 나아갑니다');
+ await wait(1350);pl.classList.remove('walk');
+ if(S.stage===BOSS)await toast('보스 등장: 드래곤',1000);
+}
+function end(win){
+ $('#endH').textContent=win?'던전 탈출!':'게임 오버';
+ $('#endP').textContent=win?`드래곤을 쓰러뜨렸습니다. 남은 체력 ${N(S.hp)} / ${N(MAXHP)}, 데미지 경감 ${S.def}%`:`스테이지 ${S.stage+1}에서 ${S.killer}에게 쓰러졌습니다.`;
+ $('#ovEnd').hidden=false;$('#againB').focus({preventScroll:true});
+}
+arena.addEventListener('pointerdown',()=>{if(document.activeElement===document.body)arena.focus({preventScroll:true})});
+$('#startB').onclick=()=>{$('#ovStart').hidden=true;reset();rollB.focus({preventScroll:true})};
+$('#againB').onclick=reset;rollB.onclick=()=>{if(atkRes)atkRes(true);else playerTurn()};
+$('#pA').onclick=()=>selFn?selFn(0):choose(0);$('#pD').onclick=()=>selFn?selFn(1):choose(1);
+document.addEventListener('keyup',e=>{if(e.code==='Space')e.preventDefault()});
+document.addEventListener('keydown',e=>{
+ if(e.code==='Space'&&$('#ovEnd').hidden&&$('#ovStart').hidden){e.preventDefault();if(e.repeat)return;if(atkRes)atkRes(true);else if(!pickRes)playerTurn();return}
+ if(selFn){if(e.code==='KeyA'||e.code==='ArrowLeft'){e.preventDefault();selFn(0)}else if(e.code==='KeyD'||e.code==='ArrowRight'){e.preventDefault();selFn(1)}return}
+ if(pickRes){if(e.code==='KeyA'||e.code==='ArrowLeft'){e.preventDefault();choose(0)}else if(e.code==='KeyD'||e.code==='ArrowRight'){e.preventDefault();choose(1)}return}
+ if((e.code==='Space'||e.key==='Enter')&&e.target.tagName!=='BUTTON'&&$('#ovEnd').hidden){e.preventDefault();playerTurn()}});
+S={hp:MAXHP,def:0,atk:0,stage:0,gear:{helm:null,body:null,legs:null,wpn:'weapon_longsword'},mobs:[],busy:true,over:false};loadMon();setLayer(false);hud();
+}
+</script>
+</body>
+</html>
