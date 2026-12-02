@@ -316,6 +316,12 @@ public static partial class Gen
         Brush backSleeve = top == 0 || top == 1 ? Sph(23, 35, 4, 6, Tunic, -0.25) : top == 2 ? K.Chain(23, 35, 4, 6, Steel) : Sph(23, 35, 4, 6, Steel, -0.2);
         c.Seg(24, 32, 22, 38, 2.3, 2.1, backSleeve);
         c.Seg(22, 38, 23, 43, 2.0, 1.9, top == 3 ? Sph(23, 41, 3, 4, Steel, -0.2) : Sph(23, 41, 3, 4, Skin, -0.25));
+        if (sword == W_DAGGERS)
+        {
+            c.Blade(22, 46.5, 16.5, 54.5, 1.5, Straight(0.65), BladeShade(Steel));
+            c.Seg(20, 45, 24.5, 48, 0.9, 0.9, Sph(22, 46, 3, 2, Steel, -0.2));
+            c.Seg(23.5, 43.5, 25, 41.5, 1.0, 1.0, Sol(Leather[0]));
+        }
         c.Ell(23, 44, 2.2, 2.1, top == 3 ? Sph(23, 44, 2.2, 2.1, Steel, -0.2) : Sph(23, 44, 2.2, 2.1, Skin, -0.2));
         // ---- legs ----
         DrawLeg(c, bot, 27, 46, 25.5, 52, 25.5, 56, true);
@@ -406,7 +412,7 @@ public static partial class Gen
         Brush handB = top == 3 ? Sph(43, 39, 2.4, 2.4, Steel) : top == 1 ? Sph(43, 39, 2.4, 2.4, Leather) : Sph(43, 39, 2.4, 2.4, Skin);
         c.Ell(43.5, 40, 2.4, 2.3, handB);
         c.Outline(INK);
-        if (sword == 3)
+        if (sword == W_RUNE)
         {
             c.Glow(43.5, 24, 9, K.C("#60c0ff"), 0.35);
             for (int y = 16; y < 34; y += 4) c.SE(43, y, K.C("#b8f0ff"));
@@ -438,16 +444,44 @@ public static partial class Gen
         if (tier == 3) c.Rect(x, y, 7, 1, Gold[back ? 1 : 2]);
         if (tier == 1) c.Rect(x, y, 7, 1, Leather[3]);
     }
+    // weapon ids: 1 longsword, 2 rune blade, 3 mace, 4 bow, 5 dual daggers
+    public const int W_LONG = 1, W_RUNE = 2, W_MACE = 3, W_BOW = 4, W_DAGGERS = 5;
+    static readonly uint[] Wood = R("#3a2410", "#5c3a1c", "#80562a", "#a8763c");
     static void DrawHeldSword(Cv c, int tier, double cx, double gy)
     {
-        if (tier == 1)
+        if (tier == W_MACE)
         {
-            c.Blade(cx, gy, cx, gy - 16, 2.3, Leaf, BladeShade(Bronze));
-            c.Rect((int)cx - 4, (int)gy, 8, 2, Sph(cx, gy, 4, 2, Bronze));
-            c.Rect((int)cx - 1, (int)gy + 2, 2, 5, Sol(Leather[1]));
-            c.Ell(cx, gy + 7.5, 1.4, 1.4, Sol(Bronze[2]));
+            c.Seg(cx, gy + 7, cx, gy - 11, 1.1, 1.1, Sph(cx, gy - 2, 2, 10, Wood));
+            c.Rect((int)cx - 1, (int)gy + 1, 2, 6, Sol(Leather[1]));
+            c.Rect((int)cx - 2, (int)gy - 12, 4, 2, Sph(cx, gy - 11, 2, 2, Gold));
+            double hy = gy - 16;
+            for (int k = 0; k < 6; k++) { double a = k * Math.PI / 3 + Math.PI / 6; c.Seg(cx, hy, cx + Math.Cos(a) * 6, hy + Math.Sin(a) * 6, 1.6, 0.4, Sph(cx - 1, hy - 1, 6, 6, Steel)); }
+            c.Ell(cx, hy, 3.6, 3.8, Sph(cx - 1, hy - 1, 4, 4, Steel));
+            c.Seg(cx, hy - 3, cx, hy - 7, 1.2, 0.3, Sol(Steel[3]));
+            c.Ell(cx, gy + 7.5, 1.4, 1.4, Sph(cx, gy + 7, 2, 2, Steel));
         }
-        else if (tier == 2)
+        else if (tier == W_BOW)
+        {
+            int n = 12; var top = new List<double>(); var bot = new List<double>();
+            for (int i = 0; i <= n; i++)
+            {
+                double t = 0.5 - 0.5 * i / n, x = cx - 5 + 5 * Math.Sin(Math.PI * t), y = gy - 14 + 34 * t;
+                top.Add(x); top.Add(y);
+                double t2 = 0.5 + 0.5 * i / n; bot.Add(cx - 5 + 5 * Math.Sin(Math.PI * t2)); bot.Add(gy - 14 + 34 * t2);
+            }
+            c.Line((int)(cx - 5), (int)(gy - 14), (int)(cx - 5), (int)(gy + 20), K.C("#e8e0c8"));
+            c.Path(Sph(cx - 2, gy - 6, 6, 18, Wood), 1.5, 0.7, top.ToArray());
+            c.Path(Sph(cx - 2, gy + 6, 6, 18, Wood, -0.1), 1.5, 0.7, bot.ToArray());
+            c.S((int)(cx - 5), (int)(gy - 14), Gold[2]); c.S((int)(cx - 5), (int)(gy + 19), Gold[1]);
+        }
+        else if (tier == W_DAGGERS)
+        {
+            c.Blade(cx, gy, cx, gy - 11, 1.6, Straight(0.65), BladeShade(Steel));
+            c.Rect((int)cx - 3, (int)gy, 6, 2, Sph(cx, gy, 3, 2, Steel));
+            c.Rect((int)cx - 1, (int)gy + 2, 2, 5, Sol(Leather[0]));
+            c.Ell(cx, gy + 7, 1.2, 1.2, Sol(Steel[2]));
+        }
+        else if (tier == W_LONG)
         {
             c.Blade(cx, gy, cx, gy - 23, 1.7, Straight(0.85), BladeShade(Steel, true));
             c.Rect((int)cx - 5, (int)gy, 10, 2, Sph(cx, gy, 5, 2, Steel));
@@ -577,23 +611,58 @@ public static partial class Gen
         c.Outline(INK);
         return c;
     }
-    public static Cv Sword(int t)
+    public static Cv Weapon(int t)
     {
         var c = new Cv(32, 32);
         double px = 5, py = 27; // pommel; axis toward upper-right
         double ux = 0.7071, uy = -0.7071;
         Func<double, (double, double)> at = d => (px + ux * d, py + uy * d);
         var (gx, gy) = at(6.5); // guard centre
-        if (t == 1)
+        if (t == 3)
         {
-            var (bx, by) = at(7); var (tx, ty) = at(23);
-            c.Blade(bx, by, tx, ty, 3.0, Leaf, BladeShade(Bronze));
-            c.Blade(bx, by, tx - 2, ty + 2, 0.6, Straight(0.9), (s, tt) => Bronze[1]);
-            c.Seg(gx - 4, gy - 4, gx + 4, gy + 4, 1.4, 1.4, Sph(gx, gy, 5, 5, Bronze));
-            var (a, b2) = at(1.5); c.Seg(a, b2, gx, gy, 1.3, 1.3, Sol(Leather[1]));
-            c.Ell(px + 0.5, py - 0.5, 2, 2, Sph(px, py - 1, 2, 2, Bronze));
+            // mace
+            var (a, b2) = at(1.5); var (hx, hy) = at(19.5);
+            c.Seg(a, b2, hx, hy, 1.3, 1.3, Sph(14, 18, 8, 8, Wood));
+            var (g0, g1) = at(6); c.Seg(a, b2, g0, g1, 1.5, 1.5, (x, y) => (x + y) % 2 == 0 ? Leather[1] : Leather[2]);
+            var (cx, cy) = at(15); c.Seg(cx - 1.5, cy - 1.5, cx + 1.5, cy + 1.5, 1.3, 1.3, Sph(cx, cy, 2, 2, Gold));
+            for (int k = 0; k < 6; k++) { double ang = k * Math.PI / 3 + 0.3; c.Seg(hx, hy, hx + Math.Cos(ang) * 7.5, hy + Math.Sin(ang) * 7.5, 2.0, 0.4, Sph(hx - 2, hy - 2, 8, 8, Steel)); }
+            c.Ell(hx, hy, 4.6, 4.6, Sph(hx - 1.5, hy - 1.5, 5, 5, Steel));
+            c.S((int)hx - 2, (int)hy - 2, Steel[4]);
+            c.Ell(px + 0.5, py - 0.5, 1.9, 1.9, Sph(px, py - 1, 2, 2, Steel));
         }
-        else if (t == 2)
+        else if (t == 4)
+        {
+            // bow + nocked arrow
+            int n = 14; var top = new List<double>(); var bot = new List<double>();
+            for (int i = 0; i <= n; i++)
+            {
+                double tt = 0.5 - 0.5 * i / n; top.Add(9 + 12 * Math.Sin(Math.PI * tt)); top.Add(3 + 26 * tt);
+                double t2 = 0.5 + 0.5 * i / n; bot.Add(9 + 12 * Math.Sin(Math.PI * t2)); bot.Add(3 + 26 * t2);
+            }
+            c.Line(9, 3, 9, 28, K.C("#e8e0c8"));
+            c.Path(Sph(16, 9, 9, 10, Wood), 1.9, 0.8, top.ToArray());
+            c.Path(Sph(16, 23, 9, 10, Wood, -0.1), 1.9, 0.8, bot.ToArray());
+            c.Rect(19, 13, 3, 6, Sph(20, 15, 2, 4, Leather));
+            c.Line(4, 16, 27, 16, Wood[2]); c.Line(5, 17, 26, 17, Wood[1]);
+            c.Poly(Sph(28, 16, 3, 3, Steel), 26, 14, 30.5, 16.5, 26, 19);
+            c.Poly(Sol(Red[2]), 3, 13, 8, 15, 8, 16, 3, 15); c.Poly(Sol(Red[1]), 3, 19, 8, 17, 8, 18, 3, 20);
+            c.S(9, 3, Gold[3]); c.S(9, 28, Gold[2]);
+        }
+        else if (t == 5)
+        {
+            // crossed twin daggers
+            for (int d = 1; d >= 0; d--)
+            {
+                double ox = d == 0 ? 5 : 27, sx = d == 0 ? 1 : -1;
+                Func<double, (double, double)> q = l => (ox + sx * 0.7071 * l, 27 - 0.7071 * l);
+                var (b0, b1) = q(6.5); var (t0, t1) = q(23);
+                c.Blade(b0, b1, t0, t1, 2.0, Straight(0.6), BladeShade(Steel));
+                var (g0, g1) = q(5.5); c.Seg(g0 - 3, g1 - 3 * sx, g0 + 3, g1 + 3 * sx, 1.1, 1.1, Sph(g0, g1, 4, 4, d == 0 ? Gold : Steel));
+                var (h0, h1) = q(1.5); c.Seg(h0, h1, g0, g1, 1.2, 1.2, Sol(d == 0 ? Leather[1] : K.C("#3a1a4a")));
+                c.Ell(ox, 27, 1.5, 1.5, Sph(ox, 26, 2, 2, d == 0 ? Gold : Steel));
+            }
+        }
+        else if (t == 1)
         {
             var (bx, by) = at(7); var (tx, ty) = at(32);
             c.Blade(bx, by, tx, ty, 2.2, Straight(0.86), BladeShade(Steel, true));
@@ -762,6 +831,39 @@ public static partial class Gen
         c.Rect(11, 41, 9, 4, Sph(15, 42, 5, 3, lea)); c.Line(11, 42, 19, 42, iron[3]);
         c.Ell(14, 48, 3.7, 3.5, Sph(13, 47, 4, 4, sk));
         c.Outline(INK);
+        return c;
+    }
+
+    public static Cv Slime()
+    {
+        var c = new Cv(64, 64);
+        var gel = R("#0e3a2a", "#1a6a3e", "#2e9a4e", "#56c860", "#9ae88a", "#e0ffd0");
+        var inner = R("#0a2a1e", "#145032");
+        Func<double, double, bool> below = (x, y) => y < 60.5;
+        // puddle + body
+        c.Ell(32, 59.5, 19, 2.6, Sph(30, 58, 19, 4, gel, -0.15));
+        c.Ell(32, 49, 16.5, 14, Sph(30, 46, 18, 16, gel, 0.12), false, below);
+        c.Poly(Sph(35, 36, 5, 6, gel), 30, 37, 36.5, 28.5, 40, 38);
+        // swallowed things (seen through the gel)
+        c.Ell(39, 53, 5.5, 3.5, Sol(gel[2]));
+        c.Seg(35, 55, 43, 52, 1.0, 1.0, Sol(K.C("#b8c8a0")));
+        c.S(34, 55, K.C("#d8e8c0")); c.S(44, 52, K.C("#d8e8c0"));
+        c.Ell(43, 45, 2, 2, Sol(K.C("#c89a30"))); c.S(42, 44, K.C("#f0d070"));
+        // bubbles
+        foreach (var (bx, by, br) in new[] { (36.0, 42.0, 1.6), (44.0, 49.0, 1.2), (28.0, 55.0, 1.0), (40.0, 39.0, 0.9) })
+        { c.Ell(bx, by, br, br, Sol(gel[4])); c.S((int)(bx - br * 0.5), (int)(by - br * 0.5), gel[5]); }
+        // face (looking left)
+        c.Ell(22, 45, 3.2, 3.8, Sol(K.C("#f4fff0"))); c.Ell(30, 45, 3.2, 3.8, Sol(K.C("#f4fff0")));
+        c.Rect(20, 45, 2, 3, Sol(INK)); c.Rect(28, 45, 2, 3, Sol(INK));
+        c.S(21, 45, K.C("#ffffff")); c.S(29, 45, K.C("#ffffff"));
+        c.Poly(Sol(inner[0]), 20, 52, 29, 52, 27, 56, 22, 56);
+        c.Rect(23, 55, 3, 1, K.C("#c04050"));
+        c.S(21, 52, K.C("#f0fff0")); c.S(27, 52, K.C("#f0fff0"));
+        // shine
+        c.Ell(23, 38, 4, 2.2, Sol(gel[5])); c.S(19, 41, gel[5]); c.S(18, 43, gel[4]);
+        // drips
+        c.Seg(15, 52, 14.5, 57, 1.2, 0.9, Sol(gel[2])); c.Seg(48, 50, 49, 56, 1.2, 0.8, Sol(gel[1]));
+        c.Outline(INK, 0.7);
         return c;
     }
 
@@ -1308,21 +1410,25 @@ public static partial class Gen
         string[] mn = { "goblin", "skeleton_soldier", "orc", "succubus" };
         for (int i = 0; i < 4; i++) Save(mons[i], root, "monsters/" + mn[i] + ".png", 8);
         var dragon = Dragon(); Save(dragon, root, "monsters/red_dragon_boss.png", 5);
+        var slime = Slime(); Save(slime, root, "monsters/slime.png", 8);
 
+        // weapon ids: 1 longsword, 2 rune blade, 3 mace, 4 bow, 5 dual daggers
+        string[] wn = { "", "longsword", "runeblade", "mace", "bow", "dual_daggers" };
+        int[] setWeapon = { 0, W_MACE, W_LONG, W_RUNE };
         Save(Warrior(0, 0, 0, 0), root, "player/warrior_base.png", 8);
-        for (int t = 1; t <= 3; t++) Save(Warrior(t, t, t, t), root, "player/warrior_fullset_t" + t + ".png", 8);
+        for (int t = 1; t <= 3; t++) Save(Warrior(t, t, t, setWeapon[t]), root, "player/warrior_fullset_t" + t + ".png", 8);
+        for (int w = 1; w <= 5; w++) Save(Warrior(0, 0, 0, w), root, "player/warrior_weapon_" + wn[w] + ".png", 8);
 
-        string[] tn = { "", "1", "2", "3" };
         for (int t = 1; t <= 3; t++)
         {
             Save(Helmet(t), root, "items/helmet_" + t + ".png", 8);
             Save(TopArmor(t), root, "items/armor_top_" + t + ".png", 8);
             Save(BottomArmor(t), root, "items/armor_bottom_" + t + ".png", 8);
-            Save(Sword(t), root, "items/sword_" + t + ".png", 8);
         }
+        for (int w = 1; w <= 5; w++) Save(Weapon(w), root, "items/weapon_" + wn[w] + ".png", 8);
 
         // ---- stage mockups: progressive equipment ----
-        int[][] eq = { new[] { 0, 0, 0, 0 }, new[] { 0, 0, 0, 3 }, new[] { 3, 0, 0, 3 }, new[] { 3, 3, 0, 3 }, new[] { 3, 3, 3, 3 } };
+        int[][] eq = { new[] { 0, 0, 0, 0 }, new[] { 0, 0, 0, W_RUNE }, new[] { 3, 0, 0, W_RUNE }, new[] { 3, 3, 0, W_RUNE }, new[] { 3, 3, 3, W_RUNE } };
         int floorY = 152;
         for (int s = 0; s < 5; s++)
         {
@@ -1336,23 +1442,28 @@ public static partial class Gen
 
         // ---- lineup sheets ----
         uint bgc = K.C("#1a1622");
-        var line = new Cv(8 + 6 * 68 + 132, 140);
+        var line = new Cv(8 + 7 * 68 + 132, 140);
         for (int i = 0; i < line.P.Length; i++) line.P[i] = bgc;
-        var lineup = new List<Cv> { Warrior(0, 0, 0, 0), Warrior(3, 3, 3, 3), mons[0], mons[1], mons[2], mons[3] };
+        var lineup = new List<Cv> { Warrior(0, 0, 0, 0), Warrior(3, 3, 3, W_RUNE), slime, mons[0], mons[1], mons[2], mons[3] };
         for (int i = 0; i < lineup.Count; i++) line.Blit(lineup[i], 6 + i * 68, 70);
-        line.Blit(dragon, 6 + 6 * 68, 6);
+        line.Blit(dragon, 6 + 7 * 68, 6);
         line.Scale(4).Save(Path.Combine(root, "preview", "sheet_characters_x4.png"));
 
-        var items = new Cv(4 + 3 * 36, 4 + 4 * 36);
+        var items = new Cv(4 + 5 * 36, 4 + 4 * 36);
         for (int i = 0; i < items.P.Length; i++) items.P[i] = bgc;
-        Func<int, Cv>[] rows = { Helmet, TopArmor, BottomArmor, Sword };
-        for (int r = 0; r < 4; r++) for (int t = 1; t <= 3; t++)
+        Func<int, Cv>[] rows = { Helmet, TopArmor, BottomArmor, Weapon };
+        for (int r = 0; r < 4; r++) for (int t = 1; t <= (r == 3 ? 5 : 3); t++)
             {
                 var slot = K.C("#2a2434");
                 items.Rect(2 + (t - 1) * 36, 2 + r * 36, 34, 34, slot);
                 items.Blit(rows[r](t), 3 + (t - 1) * 36, 3 + r * 36);
             }
         items.Scale(6).Save(Path.Combine(root, "preview", "sheet_items_x6.png"));
+
+        var ws = new Cv(4 + 5 * 66, 68);
+        for (int i = 0; i < ws.P.Length; i++) ws.P[i] = bgc;
+        for (int w = 1; w <= 5; w++) ws.Blit(Warrior(2, 2, 2, w), 2 + (w - 1) * 66, 2);
+        ws.Scale(5).Save(Path.Combine(root, "preview", "sheet_warrior_weapons_x5.png"));
 
         var bgsheet = new Cv(320 * 2 + 6, 180 * 3 + 8);
         for (int i = 0; i < bgsheet.P.Length; i++) bgsheet.P[i] = bgc;
